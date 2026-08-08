@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <title>Recamán</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #000000;
+            min-height: 100dvh;
+            width: 100%;
+            overflow: hidden;
+        }
+        .container {
+            position: relative;
+            width: 100vw;
+            height: 100dvh;
+            background-color: #000000;
+            overflow: hidden;
+        }
+        .container canvas {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        #cvLive { pointer-events: none; }
+
+        .hud {
+            position: fixed;
+            top: 12px;
+            left: 12px;
+            z-index: 10;
+            font-size: 12px;
+            color: #e8e8e8;
+            background-color: rgba(20, 20, 20, 0.75);
+            border: 1px solid #2a2a2a;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-variant-numeric: tabular-nums;
+            display: none;
+        }
+        .hud.visivel { display: block; }
+        .hud button {
+            margin-left: 10px;
+            background-color: #2a2a2a;
+            color: #e8e8e8;
+            border: 1px solid #444444;
+            border-radius: 3px;
+            padding: 3px 8px;
+            font-size: 11px;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .hud button:hover { background-color: #3a3a3a; }
+
+        .config {
+            position: fixed;
+            inset: 0;
+            z-index: 20;
+            background-color: rgba(0, 0, 0, 0.92);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow-y: auto;
+            padding: 20px;
+        }
+        .config.oculto { display: none; }
+        .painel {
+            background-color: #111111;
+            border: 1px solid #2a2a2a;
+            border-radius: 8px;
+            padding: 28px 32px;
+            width: 420px;
+            color: #e8e8e8;
+        }
+        .painel h1 {
+            margin: 0 0 4px 0;
+            font-size: 18px;
+            font-weight: bold;
+        }
+        .painel .sub {
+            margin: 0 0 22px 0;
+            font-size: 12px;
+            color: #888888;
+        }
+        .campo { margin-bottom: 16px; }
+        .campo label {
+            display: block;
+            font-size: 12px;
+            color: #aaaaaa;
+            margin-bottom: 6px;
+        }
+        .campo .ajuda {
+            display: block;
+            font-size: 10px;
+            color: #666666;
+            margin-top: 4px;
+            line-height: 1.4;
+        }
+        .campo input[type="number"],
+        .campo select {
+            width: 100%;
+            background-color: #1c1c1c;
+            border: 1px solid #333333;
+            border-radius: 4px;
+            color: #e8e8e8;
+            padding: 8px 10px;
+            font-size: 13px;
+            font-family: inherit;
+        }
+        .campo input[type="number"]:focus,
+        .campo select:focus {
+            outline: none;
+            border-color: #555555;
+        }
+        .linha { display: flex; gap: 14px; }
+        .linha .campo { flex: 1; }
+        .campo input[type="color"] {
+            width: 100%;
+            height: 38px;
+            background-color: #1c1c1c;
+            border: 1px solid #333333;
+            border-radius: 4px;
+            padding: 3px;
+            cursor: pointer;
+        }
+        .painel .acoes { margin-top: 24px; }
+        .painel .acoes button {
+            width: 100%;
+            background-color: #e8e8e8;
+            color: #111111;
+            border: none;
+            border-radius: 4px;
+            padding: 11px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .painel .acoes button:hover { background-color: #ffffff; }
+        .dica {
+            margin: 14px 0 0 0;
+            font-size: 11px;
+            color: #666666;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="container" id="container">
+        <canvas id="cvStatic"></canvas>
+        <canvas id="cvLive"></canvas>
+    </div>
+
+    <div class="hud" id="hud">
+        <span id="hudTexto">1.00x</span>
+        <button id="btnConfig">config</button>
+    </div>
+
+    <div class="config" id="config">
+        <div class="painel">
+            <h1>Sequência de Recamán</h1>
+            <p class="sub">Configure e inicie a animação.</p>
+
+            <div class="campo">
+                <label for="inQuantidade">Valor máximo (limite da régua)</label>
+                <input type="number" id="inQuantidade" value="1000" min="2" max="200000" step="1">
+            </div>
+
+            <div class="linha">
+                <div class="campo">
+                    <label for="inDuracao">Duração por arco (ms)</label>
+                    <input type="number" id="inDuracao" value="3000" min="50" max="20000" step="50">
+                </div>
+                <div class="campo">
+                    <label for="inVelMax">Velocidade máxima</label>
+                    <input type="number" id="inVelMax" value="512" min="2" max="100000" step="1">
+                </div>
+            </div>
+
+            <div class="campo">
+                <label for="inMinVisiveis">Itens sempre visíveis (zoom máx.)</label>
+                <input type="number" id="inMinVisiveis" value="24" min="2" max="500" step="1">
+                <span class="ajuda">Impede a câmera de colar no primeiro arco. Menor = mais perto.</span>
+            </div>
+
+            <div class="campo">
+                <label for="inRegraLado">Regra de lado do arco</label>
+                <select id="inRegraLado">
+                    <option value="alternado" selected>Alternado (par/ímpar)</option>
+                    <option value="direcao">Por direção (avanço em cima, volta embaixo)</option>
+                </select>
+                <span class="ajuda">Cruzamentos entre arcos são inerentes à sequência; a regra só redistribui onde eles acontecem.</span>
+            </div>
+
+            <div class="linha">
+                <div class="campo">
+                    <label for="inCorCima">Cor de cima</label>
+                    <input type="color" id="inCorCima" value="#ff2d95">
+                </div>
+                <div class="campo">
+                    <label for="inCorBaixo">Cor de baixo</label>
+                    <input type="color" id="inCorBaixo" value="#29b6f6">
+                </div>
+            </div>
+
+            <div class="acoes">
+                <button id="btnIniciar">Iniciar</button>
+            </div>
+            <p class="dica">↑ acelera &nbsp;·&nbsp; ↓ desacelera &nbsp;·&nbsp; Esc abre config</p>
+        </div>
+    </div>
+</body>
+<script>
+    const SPACING = 6;          // px entre dois valores consecutivos, na escala da cena
+    const PAD = 40;             // respiro em px entre o desenho e a borda da tela
+    const STROKE_PX = 1.5;      // espessura do traço EM TELA
+    const TICK_H = 12;          // altura do tick EM TELA
+    const TICK_STROKE = 1;      // espessura do tick EM TELA
+    const TICK_COLOR = '#ffffff';
+    const MIN_TICK_GAP = 7;     // distância mínima em tela entre dois ticks desenhados
+    const BG = '#000000';
+
+    const MIN_R_PX = 0.35;      // arco com raio menor que isso em tela: pula (invisível)
+    const ZOOM_EPS = 1e-4;      // abaixo disso o zoom é considerado estável
+    const MAX_DPR = 2;          // teto de densidade de pixels
+    const HUD_INTERVAL = 100;   // ms entre atualizações do HUD
+
+    const SPEED_MIN = 0.1;      // multiplicador mínimo de velocidade
+    const SPEED_STEP = 1.5;     // fator aplicado por toque de seta
+    const SPEED_SMOOTH = 0.0001;// menor = resposta mais imediata às setas
+
+    const container = document.getElementById('container');
+    const cvStatic = document.getElementById('cvStatic');
+    const cvLive = document.getElementById('cvLive');
+    const ctxS = cvStatic.getContext('2d');
+    const ctxL = cvLive.getContext('2d');
+    const hud = document.getElementById('hud');
+    const hudTexto = document.getElementById('hudTexto');
+    const config = document.getElementById('config');
+
+    let animId = null;
+
+    // ---- geração da sequência de Recamán ----
+    // Nota: todo ponto de origem já está em `usados`, pois o `atual` de cada volta
+    // é o `proximo` da anterior (e o 0 inicial entra na criação do Set).
+    function gerarSequencia(limit) {
+        const pares = [];
+        const usados = new Set([0]);
+
+        let atual = 0;
+        let n = 1;
+
+        while (true) {
+            const voltar = atual - n;
+            let proximo;
+
+            if (voltar > 0 && !usados.has(voltar)) {
+                proximo = voltar;
+            } else {
+                proximo = atual + n;
+            }
+
+            // para ANTES de gravar o arco que sairia da régua
+            if (proximo > limit) break;
+
+            pares.push([atual, proximo]);
+            usados.add(proximo);
+
+            atual = proximo;
+            n++;
+        }
+
+        return pares;
+    }
+
+    // passo "redondo" (1, 2, 5, 10, 20, 50...) para a decimação dos ticks
+    function passoRedondo(minimo) {
+        const expoente = Math.floor(Math.log10(minimo));
+        const base = Math.pow(10, expoente);
+        const norm = minimo / base;
+        let mult;
+        if (norm <= 1) mult = 1;
+        else if (norm <= 2) mult = 2;
+        else if (norm <= 5) mult = 5;
+        else mult = 10;
+        return mult * base;
+    }
+
+    function iniciar(opcoes) {
+        if (animId !== null) cancelAnimationFrame(animId);
+
+        const { quantidade, duracao, corCima, corBaixo, minVisiveis, regraLado, velMax } = opcoes;
+
+        const pares = gerarSequencia(quantidade);
+
+        // ---- arcos em arrays tipados: sem objetos, sem DOM ----
+        const total = pares.length;
+        const aCx = new Float64Array(total);   // centro X na cena
+        const aR = new Float64Array(total);    // raio na cena
+        const aX1 = new Float64Array(total);   // X inicial na cena
+        const aAcima = new Uint8Array(total);  // 1 = arco para cima
+        const aParaDir = new Uint8Array(total);// 1 = desenha da esquerda p/ direita
+        const aMaxX = new Float64Array(total); // extensão acumulada em X
+        const aMaxR = new Float64Array(total); // maior raio acumulado
+
+        let nArcos = 0;
+        let cumMaxX = 0;
+        let cumMaxR = 0;
+
+        for (let idx = 0; idx < total; idx++) {
+            const x1 = pares[idx][0] * SPACING;
+            const x2 = pares[idx][1] * SPACING;
+            const r = Math.abs(x2 - x1) / 2;
+            if (r === 0) continue;
+
+            const paraDir = x2 > x1;
+
+            aCx[nArcos] = (x1 + x2) / 2;
+            aR[nArcos] = r;
+            aX1[nArcos] = x1;
+            // regra de lado: alternância por índice, ou pelo sentido do salto
+            aAcima[nArcos] = regraLado === 'direcao'
+                ? (paraDir ? 1 : 0)
+                : (idx % 2 === 0 ? 1 : 0);
+            aParaDir[nArcos] = paraDir ? 1 : 0;
+
+            cumMaxX = Math.max(cumMaxX, x1, x2);
+            cumMaxR = Math.max(cumMaxR, r);
+            aMaxX[nArcos] = cumMaxX;
+            aMaxR[nArcos] = cumMaxR;
+
+            nArcos++;
+        }
+
+        // ---- dimensões / DPR ----
+        let W = 0, H = 0, dpr = 1;
+
+        function ajustarCanvas() {
+            W = container.clientWidth;
+            H = container.clientHeight;
+            dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+
+            [cvStatic, cvLive].forEach((cv) => {
+                cv.width = Math.round(W * dpr);
+                cv.height = Math.round(H * dpr);
+            });
+
+            ctxS.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctxL.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctxS.lineCap = 'round';
+            ctxL.lineCap = 'round';
+        }
+
+        ajustarCanvas();
+
+        let baseY = H / 2;
+
+        // cena -> tela (calculado à mão: assim lineWidth fica em px reais de tela)
+        let scale = 1;
+        const sx = (x) => PAD + x * scale;
+
+        function escalaPara(maxX, maxR) {
+            const escalaW = (W - PAD * 2) / Math.max(maxX, 1);
+            const escalaH = (H / 2 - PAD) / Math.max(maxR, 1);
+            const escalaTeto = (W - PAD * 2) / (minVisiveis * SPACING);
+            return Math.min(escalaTeto, escalaW, escalaH);
+        }
+
+        // ângulos: início no ponto x1, varredura de PI no sentido correto
+        function anguloInicial(acima, paraDir) {
+            // ponto esquerdo do círculo = PI, ponto direito = 0
+            return paraDir ? Math.PI : 0;
+        }
+        function deltaAngulo(acima, paraDir) {
+            // acima passa por 3PI/2 (topo); abaixo passa por PI/2 (base)
+            if (acima) return paraDir ? Math.PI : -Math.PI;
+            return paraDir ? -Math.PI : Math.PI;
+        }
+
+        // ---- ticks ----
+        let passoAtual = 1;
+
+        function calcularPasso() {
+            const gapCena = MIN_TICK_GAP / scale;
+            return Math.max(1, Math.round(passoRedondo(gapCena / SPACING)));
+        }
+
+        function desenharTicks() {
+            passoAtual = calcularPasso();
+
+            // culling: só os índices dentro da viewport
+            const iMin = Math.max(0, Math.floor(((0 - PAD) / scale) / SPACING));
+            const iMax = Math.min(quantidade, Math.ceil(((W - PAD) / scale) / SPACING));
+            const inicio = Math.ceil(iMin / passoAtual) * passoAtual;
+
+            const y1 = baseY - TICK_H / 2;
+            const y2 = baseY + TICK_H / 2;
+
+            ctxS.beginPath();
+            for (let i = inicio; i <= iMax; i += passoAtual) {
+                const x = sx(i * SPACING);
+                ctxS.moveTo(x, y1);
+                ctxS.lineTo(x, y2);
+            }
+            ctxS.strokeStyle = TICK_COLOR;
+            ctxS.lineWidth = TICK_STROKE;
+            ctxS.stroke();
+        }
+
+        // ---- arcos completos: 2 stroke() no total (um por cor) ----
+        function desenharArcos(de, ate) {
+            for (let cor = 0; cor < 2; cor++) {
+                const acimaAlvo = cor === 0 ? 1 : 0;
+                let vazio = true;
+
+                ctxS.beginPath();
+                for (let i = de; i < ate; i++) {
+                    if (aAcima[i] !== acimaAlvo) continue;
+
+                    const rPx = aR[i] * scale;
+                    if (rPx < MIN_R_PX) continue; // some em tela: não gasta path
+
+                    const cx = sx(aCx[i]);
+                    if (cx + rPx < 0 || cx - rPx > W) continue;      // fora na horizontal
+                    if (baseY - rPx > H || baseY + rPx < 0) continue; // fora na vertical
+
+                    const ini = anguloInicial(aAcima[i], aParaDir[i]);
+                    const del = deltaAngulo(aAcima[i], aParaDir[i]);
+
+                    ctxS.moveTo(sx(aX1[i]), baseY); // quebra o subpath
+                    ctxS.arc(cx, baseY, rPx, ini, ini + del, del < 0);
+                    vazio = false;
+                }
+
+                if (!vazio) {
+                    ctxS.strokeStyle = acimaAlvo ? corCima : corBaixo;
+                    ctxS.lineWidth = STROKE_PX;
+                    ctxS.stroke();
+                }
+            }
+        }
+
+        let desenhadosAte = 0; // até onde a camada estática já foi pintada
+
+        function redesenharEstatico(completo, ate) {
+            if (completo) {
+                ctxS.fillStyle = BG;
+                ctxS.fillRect(0, 0, W, H);
+                desenharTicks();
+                desenharArcos(0, ate);
+            } else {
+                desenharArcos(desenhadosAte, ate); // incremental: só os novos
+            }
+            desenhadosAte = ate;
+        }
+
+        function desenharLive(i, progresso) {
+            ctxL.clearRect(0, 0, W, H);
+            if (i >= nArcos) return;
+
+            const rPx = aR[i] * scale;
+            if (rPx < MIN_R_PX) return;
+
+            const ini = anguloInicial(aAcima[i], aParaDir[i]);
+            const del = deltaAngulo(aAcima[i], aParaDir[i]) * progresso;
+
+            ctxL.beginPath();
+            ctxL.moveTo(sx(aX1[i]), baseY);
+            ctxL.arc(sx(aCx[i]), baseY, rPx, ini, ini + del, del < 0);
+            ctxL.strokeStyle = aAcima[i] ? corCima : corBaixo;
+            ctxL.lineWidth = STROKE_PX;
+            ctxL.stroke();
+        }
+
+        // ---- estado da animação ----
+        scale = escalaPara(aMaxX[0], aMaxR[0]);
+        redesenharEstatico(true, 0);
+
+        let speed = 1;
+        let targetSpeed = 1;
+        let currentIndex = 0;
+        let elapsed = 0;
+        let lastTime = null;
+        let precisaResize = false;
+        let ultimoHud = 0;
+
+        window.onresize = () => { precisaResize = true; };
+
+        function frame(t) {
+            if (lastTime === null) lastTime = t;
+            let realDt = t - lastTime;
+            lastTime = t;
+            if (realDt > 100) realDt = 100; // clamp: evita salto após aba em background
+
+            const kSpeed = 1 - Math.pow(SPEED_SMOOTH, realDt / 1000);
+            speed += (targetSpeed - speed) * kSpeed;
+
+            if (currentIndex < nArcos) {
+                elapsed += realDt * speed;
+
+                while (currentIndex < nArcos && elapsed >= duracao) {
+                    elapsed -= duracao;
+                    currentIndex++;
+                }
+            }
+
+            const ref = Math.min(currentIndex, nArcos - 1);
+            const alvoScale = escalaPara(aMaxX[ref], aMaxR[ref]);
+
+            const kZoom = 1 - Math.pow(0.06, realDt / 1000);
+            const logAtual = Math.log(scale);
+            const logAlvo = Math.log(alvoScale);
+            const deltaLog = (logAlvo - logAtual) * kZoom;
+            const zoomMudou = Math.abs(deltaLog) > ZOOM_EPS;
+
+            if (zoomMudou) scale = Math.exp(logAtual + deltaLog);
+
+            if (precisaResize) {
+                ajustarCanvas();
+                baseY = H / 2;
+                precisaResize = false;
+                redesenharEstatico(true, currentIndex);
+            } else if (zoomMudou || calcularPasso() !== passoAtual) {
+                // zoom mexeu: a camada estática inteira mudou de lugar
+                redesenharEstatico(true, currentIndex);
+            } else if (currentIndex > desenhadosAte) {
+                // zoom parado: só carimba os arcos recém-concluídos
+                redesenharEstatico(false, currentIndex);
+            }
+
+            desenharLive(currentIndex, currentIndex < nArcos ? elapsed / duracao : 0);
+
+            if (t - ultimoHud > HUD_INTERVAL) {
+                ultimoHud = t;
+                hudTexto.textContent =
+                    `${speed.toFixed(2)}x / ${targetSpeed.toFixed(0)}x  |  zoom ${scale.toFixed(4)}  |  ` +
+                    `arco ${Math.min(currentIndex + 1, nArcos)}/${nArcos}  |  ticks de ${passoAtual}`;
+            }
+
+            animId = requestAnimationFrame(frame);
+        }
+
+        window.onkeydown = (e) => {
+            if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                targetSpeed = Math.min(targetSpeed * SPEED_STEP, velMax);
+            } else if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                targetSpeed = Math.max(targetSpeed / SPEED_STEP, SPEED_MIN);
+            } else if (e.key === 'Escape') {
+                abrirConfig();
+            }
+        };
+
+        animId = requestAnimationFrame(frame);
+    }
+
+    function abrirConfig() {
+        if (animId !== null) {
+            cancelAnimationFrame(animId);
+            animId = null;
+        }
+        window.onresize = null;
+        window.onkeydown = null;
+        config.classList.remove('oculto');
+        hud.classList.remove('visivel');
+    }
+
+    $('#btnIniciar').on('click', () => {
+        const quantidade = Math.max(2, parseInt($('#inQuantidade').val(), 10) || 1000);
+        const duracao = Math.max(50, parseInt($('#inDuracao').val(), 10) || 3000);
+        const minVisiveis = Math.max(2, parseInt($('#inMinVisiveis').val(), 10) || 24);
+        const velMax = Math.max(2, parseInt($('#inVelMax').val(), 10) || 512);
+        const regraLado = $('#inRegraLado').val();
+        const corCima = $('#inCorCima').val();
+        const corBaixo = $('#inCorBaixo').val();
+
+        config.classList.add('oculto');
+        hud.classList.add('visivel');
+
+        iniciar({ quantidade, duracao, corCima, corBaixo, minVisiveis, regraLado, velMax });
+    });
+
+    $('#btnConfig').on('click', abrirConfig);
+</script>
+</html>
